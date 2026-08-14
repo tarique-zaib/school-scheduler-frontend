@@ -1,6 +1,14 @@
+import { schoolThemes } from './themes/schoolThemes';
 import { useEffect, useState } from 'react';
 import TeacherUtilizationDashboard from './components/TeacherUtilizationDashboard';
 import ClassSubjectManagement from './components/ClassSubjectManagement';
+import ClassTeacherAssignment from './components/ClassTeacherAssignment';
+import DeleteIcon from '@mui/icons-material/Delete';
+import {
+  getTeacherSubjects,
+  addTeacherSubject,
+  deleteTeacherSubject,
+} from './api/teacherSubjectsApi';
 import {
   Container,
   Typography,
@@ -22,6 +30,10 @@ import {
   CardContent,
   Tabs,
   Tab,
+  Divider,
+  MenuItem,
+  IconButton,
+  Select,
 } from '@mui/material';
 
 import SchoolIcon from '@mui/icons-material/School';
@@ -34,6 +46,7 @@ import EventNoteIcon from '@mui/icons-material/EventNote';
 import { api } from './api/axios';
 import { addClassRoom, getClassRooms } from './api/classRoomsApi';
 import type { ClassRoom } from './api/classRoomsApi';
+import type { TeacherSubjectMapping } from './api/teacherSubjectsApi';
 import { generateTimetable, getTimetable } from './api/timetableApi';
 import {
   getSchoolPeriods,
@@ -50,6 +63,11 @@ interface Teacher {
   maxPeriodsPerWeek: number;
 }
 
+interface Subject {
+  id: number;
+  name: string;
+}
+
 export default function App() {
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
   const [periods, setPeriods] = useState<SchoolPeriod[]>([]);
@@ -61,6 +79,18 @@ export default function App() {
     isBreak: false,
   });
 
+  const [currentThemeKey, setCurrentThemeKey] = useState('aster');
+  const theme = schoolThemes[currentThemeKey];
+
+  const [teacherSubjectMappings, setTeacherSubjectMappings] = useState<
+    TeacherSubjectMapping[]
+  >([]);
+
+  const [teacherSubjectForm, setTeacherSubjectForm] = useState({
+    teacherId: 0,
+    subjectId: 0,
+  });
+
   interface TimetableCell {
     subject: string;
     teacher: string;
@@ -69,6 +99,7 @@ export default function App() {
   const [timetable, setTimetable] = useState<Record<string, TimetableCell>>({});
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [classes, setClasses] = useState<ClassRoom[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
 
   const [teacher, setTeacher] = useState<Teacher>({
     name: '',
@@ -91,6 +122,11 @@ export default function App() {
     return '#475569';
   };
 
+  const loadTeacherSubjectMappings = async () => {
+    const data = await getTeacherSubjects();
+    setTeacherSubjectMappings(data);
+  };
+
   const loadTeachers = async () => {
     const res = await api.get('/teachers');
     setTeachers(res.data);
@@ -99,6 +135,11 @@ export default function App() {
   const loadClasses = async () => {
     const data = await getClassRooms();
     setClasses(data);
+  };
+
+  const loadSubjects = async () => {
+    const res = await api.get<Subject[]>('/subjects');
+    setSubjects(res.data);
   };
 
   const loadTimetable = async () => {
@@ -153,12 +194,37 @@ export default function App() {
     const init = async () => {
       await loadTeachers();
       await loadClasses();
+      await loadSubjects();
       await loadPeriods();
       await loadTimetable();
+      await loadTeacherSubjectMappings();
     };
 
     init();
   }, []);
+
+  const assignTeacherSubject = async () => {
+    if (!teacherSubjectForm.teacherId || !teacherSubjectForm.subjectId) {
+      alert('Please select both teacher and subject');
+      return;
+    }
+
+    try {
+      await addTeacherSubject(
+        teacherSubjectForm.teacherId,
+        teacherSubjectForm.subjectId
+      );
+
+      setTeacherSubjectForm({
+        teacherId: 0,
+        subjectId: 0,
+      });
+
+      await loadTeacherSubjectMappings();
+    } catch (err: any) {
+      alert(err.response?.data || 'Assignment failed');
+    }
+  };
 
   const addTeacher = async () => {
     await api.post('/teachers', teacher);
@@ -189,39 +255,77 @@ export default function App() {
     });
 
     setSubjectName('');
+    await loadSubjects();
   };
 
   return (
     <Box
       sx={{
         minHeight: '100vh',
-        background:
-          'linear-gradient(135deg, #0f172a 0%, #111827 45%, #1e293b 100%)',
-        color: '#fff',
-        pb: 6,
+        background: '#eef5fb',
+        transition: 'all 0.4s ease',
       }}
     >
       <AppBar
         position="sticky"
         elevation={0}
         sx={{
-          background: 'rgba(15,23,42,0.75)',
-          backdropFilter: 'blur(16px)',
-          borderBottom: '1px solid rgba(255,255,255,0.08)',
+          background: theme.appBarGradient,
+          color: '#ffffff',
+          boxShadow: '0 8px 24px rgba(11,79,138,0.18)',
+          borderBottom: '1px solid rgba(255,255,255,0.12)',
         }}
       >
         <Toolbar sx={{ justifyContent: 'space-between' }}>
           <Stack direction="row" spacing={2} alignItems="center">
-            <Avatar sx={{ bgcolor: '#2563eb' }}>
-              <SchoolIcon />
-            </Avatar>
-
-            <Box>
-              <Typography variant="h6" fontWeight={700}>
-                School Scheduler Pro
+            <Avatar
+              src={theme.logo}
+              variant="rounded"
+              sx={{
+                width: 275,
+                height: 115,
+                bgcolor: '#ffffff',
+                p: 0.5,
+                borderRadius: 2,
+                boxShadow: '0 6px 18px rgba(0,0,0,0.18)',
+              }}
+            />
+            <Divider
+              orientation="vertical"
+              flexItem
+              sx={{ borderColor: 'rgba(255,255,255,0.18)' }}
+            />
+            <Box
+              sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                gap: 0.25,
+                minWidth: 260,
+              }}
+            >
+              <Typography
+                variant="h5"
+                fontWeight={800}
+                sx={{
+                  lineHeight: 1.1,
+                  letterSpacing: '-0.02em',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {theme.schoolName}
               </Typography>
-              <Typography variant="caption" sx={{ opacity: 0.8 }}>
-                Intelligent timetable management
+
+              <Typography
+                variant="caption"
+                sx={{
+                  opacity: 0.9,
+                  fontWeight: 500,
+                  letterSpacing: '0.02em',
+                  display: 'block',
+                }}
+              >
+                Smart Timetable & Teacher Management System
               </Typography>
             </Box>
           </Stack>
@@ -250,6 +354,25 @@ export default function App() {
             >
               Timetable
             </Button>
+            <Select
+              size="small"
+              value={currentThemeKey}
+              onChange={(e) => setCurrentThemeKey(e.target.value)}
+              sx={{
+                bgcolor: 'rgba(255,255,255,0.12)',
+                color: 'white',
+                minWidth: 160,
+                '& .MuiSvgIcon-root': { color: 'white' },
+                '& .MuiOutlinedInput-notchedOutline': {
+                  borderColor: 'rgba(255,255,255,0.3)',
+                },
+              }}
+            >
+              <MenuItem value="aster">Aster Public School</MenuItem>
+              <MenuItem value="dps">Delhi Public School</MenuItem>
+              <MenuItem value="dav">DAV Public School</MenuItem>
+              <MenuItem value="default">Default Theme</MenuItem>
+            </Select>
           </Stack>
         </Toolbar>
       </AppBar>
@@ -327,7 +450,7 @@ export default function App() {
                   sx={{
                     borderRadius: 3,
                     py: 1.5,
-                    background: 'linear-gradient(135deg, #2563eb, #7c3aed)',
+                    background: theme.appBarGradient,
                   }}
                 >
                   ADD
@@ -388,6 +511,118 @@ export default function App() {
                 </Button>
               </Stack>
             </Paper>
+          </Grid>
+          <Grid size={{ xs: 12, md: 4 }}>
+            <Paper sx={{ p: 4, borderRadius: 5, height: '100%' }}>
+              <Typography variant="h4" fontWeight={700} gutterBottom>
+                Teacher–Subject Assignment
+              </Typography>
+
+              <Stack spacing={2}>
+                <TextField
+                  select
+                  label="Teacher"
+                  value={teacherSubjectForm.teacherId || ''}
+                  onChange={(e) =>
+                    setTeacherSubjectForm({
+                      ...teacherSubjectForm,
+                      teacherId: Number(e.target.value),
+                    })
+                  }
+                  fullWidth
+                >
+                  {teachers.map((t) => (
+                    <MenuItem key={t.id} value={t.id}>
+                      {t.name}
+                    </MenuItem>
+                  ))}
+                </TextField>
+
+                <TextField
+                  select
+                  label="Subject"
+                  value={teacherSubjectForm.subjectId || ''}
+                  onChange={(e) =>
+                    setTeacherSubjectForm({
+                      ...teacherSubjectForm,
+                      subjectId: Number(e.target.value),
+                    })
+                  }
+                  fullWidth
+                >
+                  {subjects.map((s) => (
+                    <MenuItem key={s.id} value={s.id}>
+                      {s.name}
+                    </MenuItem>
+                  ))}
+                </TextField>
+
+                <Button
+                  variant="contained"
+                  onClick={assignTeacherSubject}
+                  fullWidth
+                  sx={{
+                    py: 1.5,
+                    borderRadius: 3,
+                    background: `linear-gradient(135deg, ${theme.primary} 0%, ${theme.secondary} 100%)`,
+                    boxShadow: `0 10px 24px ${theme.primary}33`,
+                    '&:hover': {
+                      background: `linear-gradient(135deg, ${theme.secondary} 0%, ${theme.primary} 100%)`,
+                      transform: 'translateY(-2px)',
+                      boxShadow: `0 14px 30px ${theme.primary}44`,
+                    },
+                    transition: 'all 0.25s ease',
+                  }}
+                >
+                  ASSIGN SUBJECT
+                </Button>
+
+                <Divider sx={{ my: 1 }} />
+
+                <Typography variant="subtitle1" fontWeight={600}>
+                  Current Assignments
+                </Typography>
+
+                <Stack spacing={1}>
+                  {teacherSubjectMappings.map((m) => (
+                    <Box
+                      key={m.id}
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        p: 1.5,
+                        border: '1px solid',
+                        borderColor: 'divider',
+                        borderRadius: 2,
+                      }}
+                    >
+                      <Box>
+                        <Typography fontWeight={600}>
+                          {m.teacher?.name}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {m.subject?.name}
+                        </Typography>
+                      </Box>
+
+                      <IconButton
+                        color="error"
+                        onClick={async () => {
+                          await deleteTeacherSubject(m.id);
+                          await loadTeacherSubjectMappings();
+                        }}
+                      >
+                        <DeleteIcon />
+                      </IconButton>
+                    </Box>
+                  ))}
+                </Stack>
+              </Stack>
+            </Paper>
+          </Grid>
+          <Grid size={{ xs: 12, md: 8 }}>
+            <ClassTeacherAssignment />
           </Grid>
         </Grid>
 
@@ -504,17 +739,16 @@ export default function App() {
               scrollButtons="auto"
               sx={{
                 '& .MuiTab-root': {
-                  color: 'rgba(255,255,255,0.7)',
+                  color: '#334155',
                   fontWeight: 700,
                   textTransform: 'none',
-                  fontSize: '1rem',
-                  minHeight: 56,
+                  minHeight: 52,
                   borderRadius: 2,
                   mx: 0.5,
                 },
                 '& .Mui-selected': {
-                  color: '#fff !important',
-                  background: 'linear-gradient(135deg,#2563eb,#7c3aed)',
+                  color: '#ffffff !important',
+                  background: `linear-gradient(135deg, ${theme.primary}, ${theme.secondary})`,
                 },
                 '& .MuiTabs-indicator': {
                   display: 'none',
@@ -646,19 +880,30 @@ export default function App() {
                               minHeight: { xs: 84, md: 100 },
                               minWidth: { xs: 120, md: 170 },
                               borderRadius: { xs: 3, md: 4 },
+
+                              // Aster-style premium card
                               background: getSubjectColor(cell.subject),
+                              backgroundImage:
+                                'linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0))',
+
+                              border: '1px solid rgba(255,255,255,0.18)',
+                              backdropFilter: 'blur(4px)',
+
                               color: '#fff',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
                               textAlign: 'center',
                               fontWeight: 700,
-                              boxShadow: '0 8px 20px rgba(0,0,0,0.15)',
+
+                              boxShadow: '0 12px 28px rgba(15,23,42,0.18)',
+
                               transition: 'all 0.25s ease',
                               cursor: 'pointer',
+
                               '&:hover': {
                                 transform: 'translateY(-4px) scale(1.02)',
-                                boxShadow: '0 16px 30px rgba(0,0,0,0.25)',
+                                boxShadow: '0 18px 36px rgba(15,23,42,0.28)',
                               },
                             }}
                           >
