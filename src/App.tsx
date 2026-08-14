@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import TeacherUtilizationDashboard from './components/TeacherUtilizationDashboard';
+import ClassSubjectManagement from './components/ClassSubjectManagement';
 import {
   Container,
   Typography,
@@ -76,6 +77,7 @@ export default function App() {
   });
 
   const [className, setClassName] = useState('');
+  const [subjectName, setSubjectName] = useState('');
   const [selectedClass, setSelectedClass] = useState('VN');
 
   const getSubjectColor = (subject: string) => {
@@ -179,6 +181,16 @@ export default function App() {
     loadClasses();
   };
 
+  const createSubject = async () => {
+    if (!subjectName.trim()) return;
+
+    await api.post('/subjects', {
+      name: subjectName.trim(),
+    });
+
+    setSubjectName('');
+  };
+
   return (
     <Box
       sx={{
@@ -215,10 +227,27 @@ export default function App() {
           </Stack>
 
           <Stack direction="row" spacing={2}>
-            <Button color="inherit" startIcon={<DashboardIcon />}>
+            <Button
+              color="inherit"
+              startIcon={<DashboardIcon />}
+              onClick={() =>
+                document
+                  .getElementById('dashboard-section')
+                  ?.scrollIntoView({ behavior: 'smooth' })
+              }
+            >
               Dashboard
             </Button>
-            <Button color="inherit" startIcon={<CalendarMonthIcon />}>
+
+            <Button
+              color="inherit"
+              startIcon={<CalendarMonthIcon />}
+              onClick={() =>
+                document
+                  .getElementById('timetable-section')
+                  ?.scrollIntoView({ behavior: 'smooth' })
+              }
+            >
               Timetable
             </Button>
           </Stack>
@@ -226,18 +255,35 @@ export default function App() {
       </AppBar>
 
       <Container maxWidth="xl" sx={{ mt: 4 }}>
-        <Box sx={{ mb: 4 }}>
+        <Box id="dashboard-section" sx={{ mb: 4 }}>
           <TeacherUtilizationDashboard />
         </Box>
 
-        <Grid container spacing={3} sx={{ mb: 4 }}>
-          <Grid item xs={12} md={8}>
+        <Box sx={{ mb: 4 }}>
+          <ClassSubjectManagement />
+        </Box>
+
+        <Grid
+          container
+          spacing={3}
+          sx={{
+            mb: 4,
+            '& .MuiGrid-item': {
+              display: 'flex',
+            },
+            '& .MuiPaper-root': {
+              width: '100%',
+              height: '100%',
+            },
+          }}
+        >
+          <Grid size={{ xs: 12, md: 4 }}>
             <Paper sx={{ p: 4, borderRadius: 5 }}>
               <Typography variant="h4" fontWeight={700} gutterBottom>
                 Add Teacher
               </Typography>
 
-              <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
+              <Stack spacing={2}>
                 <TextField
                   label="Teacher Name"
                   value={teacher.name}
@@ -257,7 +303,7 @@ export default function App() {
                       maxPeriodsPerDay: Number(e.target.value),
                     })
                   }
-                  sx={{ width: 140 }}
+                  fullWidth
                 />
 
                 <TextField
@@ -270,16 +316,17 @@ export default function App() {
                       maxPeriodsPerWeek: Number(e.target.value),
                     })
                   }
-                  sx={{ width: 160 }}
+                  fullWidth
                 />
 
                 <Button
                   variant="contained"
                   size="large"
                   onClick={addTeacher}
+                  fullWidth
                   sx={{
-                    px: 4,
                     borderRadius: 3,
+                    py: 1.5,
                     background: 'linear-gradient(135deg, #2563eb, #7c3aed)',
                   }}
                 >
@@ -289,7 +336,7 @@ export default function App() {
             </Paper>
           </Grid>
 
-          <Grid item xs={12} md={4}>
+          <Grid size={{ xs: 12, md: 4 }}>
             <Paper sx={{ p: 4, borderRadius: 5 }}>
               <Typography variant="h4" fontWeight={700} gutterBottom>
                 Add Class
@@ -308,6 +355,33 @@ export default function App() {
                   color="success"
                   size="large"
                   onClick={createClass}
+                  sx={{ borderRadius: 3, px: 3 }}
+                >
+                  ADD
+                </Button>
+              </Stack>
+            </Paper>
+          </Grid>
+
+          <Grid size={{ xs: 12, md: 4 }}>
+            <Paper sx={{ p: 4, borderRadius: 5 }}>
+              <Typography variant="h4" fontWeight={700} gutterBottom>
+                Add Subject
+              </Typography>
+
+              <Stack direction="row" spacing={2}>
+                <TextField
+                  label="Subject Name"
+                  value={subjectName}
+                  onChange={(e) => setSubjectName(e.target.value)}
+                  fullWidth
+                />
+
+                <Button
+                  variant="contained"
+                  color="secondary"
+                  size="large"
+                  onClick={createSubject}
                   sx={{ borderRadius: 3, px: 3 }}
                 >
                   ADD
@@ -475,7 +549,21 @@ export default function App() {
           </Stack>
         </Paper>
 
-        <Paper sx={{ p: 4, borderRadius: 5, overflowX: 'auto' }}>
+        <Paper
+          id="timetable-section"
+          sx={{
+            p: { xs: 2, md: 4 },
+            borderRadius: 5,
+            overflowX: 'auto',
+            '&::-webkit-scrollbar': {
+              height: 8,
+            },
+            '&::-webkit-scrollbar-thumb': {
+              backgroundColor: '#64748b',
+              borderRadius: 4,
+            },
+          }}
+        >
           <Typography
             variant="h3"
             fontWeight={800}
@@ -485,7 +573,11 @@ export default function App() {
             Weekly Timetable - {selectedClass}
           </Typography>
 
-          <Table sx={{ minWidth: 1100 }}>
+          <Table
+            sx={{
+              minWidth: { xs: 760, md: 1100 },
+            }}
+          >
             <TableHead
               sx={{
                 position: 'sticky',
@@ -550,9 +642,10 @@ export default function App() {
                         ) : (
                           <Box
                             sx={{
-                              p: 2,
-                              minHeight: 100,
-                              borderRadius: 4,
+                              p: { xs: 1.25, md: 2 },
+                              minHeight: { xs: 84, md: 100 },
+                              minWidth: { xs: 120, md: 170 },
+                              borderRadius: { xs: 3, md: 4 },
                               background: getSubjectColor(cell.subject),
                               color: '#fff',
                               display: 'flex',
